@@ -93,3 +93,15 @@ func (h *H) ServerAction(c *gin.Context) {
 	h.recordOp(c, "server."+req.Action, c.Param("id"), "操作成功", "success")
 	JSON(c, gin.H{"success": true})
 }
+
+// DeleteServer 删除已到期服务器的本地记录
+func (h *H) DeleteServer(c *gin.Context) {
+	id, _ := strconv.ParseUint(c.Param("id"), 10, 64)
+	if err := h.Svc.Server.Delete(uint(id)); err != nil {
+		h.recordOp(c, "server.delete", c.Param("id"), err.Error(), "failed")
+		FailMsg(c, err.Error())
+		return
+	}
+	h.recordOp(c, "server.delete", c.Param("id"), "删除到期服务器记录", "success")
+	JSON(c, gin.H{"success": true})
+}

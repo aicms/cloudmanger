@@ -1,6 +1,8 @@
 package service
 
 import (
+	"errors"
+
 	"cloudmanager/internal/model"
 	"cloudmanager/internal/repository"
 
@@ -22,4 +24,19 @@ func (s *DomainService) FindByID(id uint) (*model.Domain, error) {
 
 func (s *DomainService) ListExpiringSoon(days int) ([]model.Domain, error) {
 	return repository.NewDomainRepository(s.db).ListExpiringSoon(days)
+}
+
+// Delete 删除已到期域名的本地记录；仅到期日早于今天（且有到期日）的记录可删
+func (s *DomainService) Delete(id uint) error {
+	d, err := repository.NewDomainRepository(s.db).FindByID(id)
+	if err != nil {
+		return errors.New("域名不存在")
+	}
+	if d.ExpiryDate == "" {
+		return errors.New("该域名无到期日，不可删除记录")
+	}
+	if !model.ExpiryDateExpired(d.ExpiryDate) {
+		return errors.New("仅已到期的域名可删除记录")
+	}
+	return repository.NewDomainRepository(s.db).Delete(id)
 }

@@ -59,10 +59,12 @@ func NewRouter(svc *service.Services) *gin.Engine {
 			auth.GET("/servers/:id", h.GetServer)
 			auth.PUT("/servers/:id", h.UpdateServer)
 			auth.POST("/servers/:id/action", h.ServerAction)
+			auth.DELETE("/servers/:id", h.DeleteServer)
 			auth.POST("/servers/batch-action", h.BatchServerAction)
 
 			auth.GET("/domains", h.ListDomains)
 			auth.GET("/domains/:id", h.GetDomain)
+			auth.DELETE("/domains/:id", h.DeleteDomain)
 
 			auth.GET("/dns-records", h.ListDNSRecords)
 			auth.POST("/dns-records", h.CreateDNSRecord)

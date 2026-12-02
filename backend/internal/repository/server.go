@@ -213,3 +213,8 @@ func (r *ServerRepository) ListRegions() ([]string, error) {
 	err := r.db.Model(&model.Server{}).Distinct("region").Where("region <> ''").Pluck("region", &regions).Error
 	return regions, err
 }
+
+// Delete 删除本地缓存的服务器记录（不动云端）
+func (r *ServerRepository) Delete(id uint) error {
+	return r.db.Delete(&model.Server{}, id).Error
+}

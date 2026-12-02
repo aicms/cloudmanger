@@ -33,3 +33,15 @@ func (h *H) GetDomain(c *gin.Context) {
 	}
 	JSON(c, d)
 }
+
+// DeleteDomain 删除已到期域名的本地记录
+func (h *H) DeleteDomain(c *gin.Context) {
+	id, _ := strconv.ParseUint(c.Param("id"), 10, 64)
+	if err := h.Svc.Domain.Delete(uint(id)); err != nil {
+		h.recordOp(c, "domain.delete", c.Param("id"), err.Error(), "failed")
+		FailMsg(c, err.Error())
+		return
+	}
+	h.recordOp(c, "domain.delete", c.Param("id"), "删除到期域名记录", "success")
+	JSON(c, gin.H{"success": true})
+}
