@@ -45,7 +45,7 @@ export default function Domains() {
   const doDelete = (record: Domain) => {
     modal.confirm({
       title: '删除到期记录',
-      content: `将删除域名「${record.domain_name}」的本地记录，不影响云上域名；若云上仍存在该域名，下次同步会重新出现。`,
+      content: `将删除域名「${record.domain_name}」的本地记录（含其解析记录缓存），不影响云上域名；若云上仍存在该域名，下次同步会连同解析记录一起重新出现。`,
       okText: '删除',
       cancelText: '取消',
       okButtonProps: { danger: true },

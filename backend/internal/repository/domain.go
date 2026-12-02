@@ -72,8 +72,3 @@ func (r *DomainRepository) ListExpiringSoon(days int) ([]model.Domain, error) {
 		Order("expiry_date ASC").Find(&list).Error
 	return list, err
 }
-
-// Delete 删除本地缓存的域名记录（不动云端）
-func (r *DomainRepository) Delete(id uint) error {
-	return r.db.Delete(&model.Domain{}, id).Error
-}
