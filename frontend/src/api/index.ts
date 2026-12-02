@@ -121,6 +121,7 @@ export const serverApi = {
     client.post(`/servers/${id}/action`, { action }),
   batchAction: (data: ServerBatchAction) =>
     client.post<unknown, { success: boolean; count: number }>('/servers/batch-action', data),
+  remove: (id: number) => client.delete(`/servers/${id}`),
 }
 
 // ===== 域名 =====
@@ -135,6 +136,7 @@ export const domainApi = {
   list: (params: DomainQuery) =>
     client.get<unknown, PageResult<Domain>>('/domains', { params }),
   detail: (id: number) => client.get<unknown, Domain>(`/domains/${id}`),
+  remove: (id: number) => client.delete(`/domains/${id}`),
 }
 
 // ===== DNS 解析 =====
