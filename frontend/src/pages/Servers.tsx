@@ -29,6 +29,7 @@ import {
   EyeOutlined,
   EditOutlined,
   CodeOutlined,
+  DeleteOutlined,
 } from '@ant-design/icons'
 import { serverApi } from '../api'
 import type { Server } from '../types'
@@ -123,6 +124,22 @@ export default function Servers() {
         } finally {
           setActioningId(null)
         }
+      },
+    })
+  }
+
+  // 删除已到期服务器的本地记录（不动云端）
+  const doDelete = (record: Server) => {
+    modal.confirm({
+      title: '删除到期记录',
+      content: `将删除服务器「${displayName(record)}」(${record.instance_id}) 的本地记录，不影响云上资源；若云上仍存在该实例，下次同步会重新出现。`,
+      okText: '删除',
+      cancelText: '取消',
+      okButtonProps: { danger: true },
+      onOk: async () => {
+        await serverApi.remove(record.id)
+        message.success('已删除到期记录')
+        load()
       },
     })
   }
@@ -373,7 +390,7 @@ export default function Servers() {
     {
       title: '操作',
       key: 'action',
-      width: 140,
+      width: 180,
       fixed: 'right',
       render: (_, r) => (
         <Space size={0}>
@@ -415,6 +432,17 @@ export default function Servers() {
               onClick={() => openWebShell(r)}
             />
           </Tooltip>
+          {r.expiry_date && daysUntil(r.expiry_date) < 0 && (
+            <Tooltip title="删除到期记录">
+              <Button
+                type="link"
+                size="small"
+                danger
+                icon={<DeleteOutlined />}
+                onClick={() => doDelete(r)}
+              />
+            </Tooltip>
+          )}
         </Space>
       ),
     },

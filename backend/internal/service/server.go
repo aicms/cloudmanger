@@ -120,3 +120,18 @@ func (s *ServerService) Action(id uint, action string) error {
 	// 更新本地缓存状态，前端立即可见
 	return srvRepo.UpdateStatus(id, newStatus)
 }
+
+// Delete 删除已到期服务器的本地记录；仅到期日早于今天（且有到期日）的记录可删
+func (s *ServerService) Delete(id uint) error {
+	srv, err := repository.NewServerRepository(s.db).FindByID(id)
+	if err != nil {
+		return errors.New("服务器不存在")
+	}
+	if srv.ExpiryDate == "" {
+		return errors.New("该服务器无到期日（按量付费），不可删除记录")
+	}
+	if !model.ExpiryDateExpired(srv.ExpiryDate) {
+		return errors.New("仅已到期的服务器可删除记录")
+	}
+	return repository.NewServerRepository(s.db).Delete(id)
+}

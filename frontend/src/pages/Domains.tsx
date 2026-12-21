@@ -1,7 +1,7 @@
 import { useEffect, useState, useCallback } from 'react'
-import { Table, Input, Select, Button, Tag, Drawer, Descriptions, Card, Space } from 'antd'
+import { Table, Input, Select, Button, Tag, Drawer, Descriptions, Card, Space, App, Tooltip } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
-import { ReloadOutlined, SearchOutlined, UndoOutlined } from '@ant-design/icons'
+import { ReloadOutlined, SearchOutlined, UndoOutlined, DeleteOutlined } from '@ant-design/icons'
 import { useNavigate } from 'react-router-dom'
 import { domainApi } from '../api'
 import type { Domain } from '../types'
@@ -17,6 +17,7 @@ const EMPTY_FILTERS = { provider: '', keyword: '', status: '' }
 
 export default function Domains() {
   const navigate = useNavigate()
+  const { message, modal } = App.useApp()
   const [data, setData] = useState<Domain[]>([])
   const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(false)
@@ -39,6 +40,22 @@ export default function Domains() {
   useEffect(() => {
     load()
   }, [load])
+
+  // 删除已到期域名的本地记录（不动云端）
+  const doDelete = (record: Domain) => {
+    modal.confirm({
+      title: '删除到期记录',
+      content: `将删除域名「${record.domain_name}」的本地记录（含其解析记录缓存），不影响云上域名；若云上仍存在该域名，下次同步会连同解析记录一起重新出现。`,
+      okText: '删除',
+      cancelText: '取消',
+      okButtonProps: { danger: true },
+      onOk: async () => {
+        await domainApi.remove(record.id)
+        message.success('已删除到期记录')
+        load()
+      },
+    })
+  }
 
   const columns: ColumnsType<Domain> = [
     {
@@ -84,11 +101,18 @@ export default function Domains() {
     {
       title: '操作',
       key: 'action',
-      width: 120,
+      width: 170,
       render: (_, r) => (
-        <Button type="link" size="small" onClick={() => navigate(`/dns-records?domain=${encodeURIComponent(r.domain_name)}`)}>
-          解析记录
-        </Button>
+        <Space size={0}>
+          <Button type="link" size="small" onClick={() => navigate(`/dns-records?domain=${encodeURIComponent(r.domain_name)}`)}>
+            解析记录
+          </Button>
+          {r.expiry_date && daysUntil(r.expiry_date) < 0 && (
+            <Tooltip title="删除到期记录">
+              <Button type="link" size="small" danger icon={<DeleteOutlined />} onClick={() => doDelete(r)} />
+            </Tooltip>
+          )}
+        </Space>
       ),
     },
   ]

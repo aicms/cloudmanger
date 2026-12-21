@@ -1,5 +1,7 @@
 # ===== Go =====
 backend/bin/
+# 根目录 bin/ 也是交叉编译产物（单个二进制 60MB+，历史上差点被提进仓库）
+/bin/
 backend/data/
 backend/logs/
 backend/server.log
@@ -32,6 +34,7 @@ tauri/data/
 tauri/src-tauri/data/
 # Playwright CLI 调试产物（截图/日志）
 .playwright-cli/
+.playwright-mcp/
 # Go 后端 sidecar 由 build-sidecar.ps1 生成，不入库
 tauri/src-tauri/binaries/
 tauri/gen-icon.js
@@ -39,6 +42,7 @@ tauri/gen-icon.js
 # ===== IDE / OS =====
 .vscode/
 .idea/
+.qoder/
 .DS_Store
 Thumbs.db
 *.log
