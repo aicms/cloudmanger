@@ -2,7 +2,6 @@ package repository
 
 import (
 	"cloudmanager/internal/model"
-	"time"
 
 	"gorm.io/gorm"
 )
@@ -19,7 +18,18 @@ func (r *DomainRepository) Paginate(q model.DomainQuery) (*model.PageResult, err
 		tx = tx.Where("provider = ?", q.Provider)
 	}
 	if q.Status != "" {
-		tx = tx.Where("status = ?", q.Status)
+		today := model.TodayCST()
+		future := model.CSTDateAfter(model.ExpiryRemindDays)
+		switch q.Status {
+		case "expired":
+			tx = tx.Where("length(expiry_date) >= 10 AND substr(expiry_date, 1, 10) < ?", today)
+		case "expiring":
+			tx = tx.Where("length(expiry_date) >= 10 AND substr(expiry_date, 1, 10) >= ? AND substr(expiry_date, 1, 10) <= ?", today, future)
+		case "ok":
+			tx = tx.Where("expiry_date IS NULL OR expiry_date = '' OR length(expiry_date) < 10 OR substr(expiry_date, 1, 10) > ?", future)
+		default:
+			tx = tx.Where("status = ?", q.Status)
+		}
 	}
 	if q.Keyword != "" {
 		like := "%" + q.Keyword + "%"
@@ -28,7 +38,7 @@ func (r *DomainRepository) Paginate(q model.DomainQuery) (*model.PageResult, err
 	if err := tx.Count(&total).Error; err != nil {
 		return nil, err
 	}
-	if err := tx.Order("(expiry_date IS NULL OR expiry_date = '') ASC, expiry_date ASC, id DESC").Offset(q.Offset()).Limit(q.PageSize).Find(&list).Error; err != nil {
+	if err := tx.Order("(expiry_date IS NULL OR expiry_date = '') ASC, substr(expiry_date, 1, 10) ASC, id DESC").Offset(q.Offset()).Limit(q.PageSize).Find(&list).Error; err != nil {
 		return nil, err
 	}
 	return &model.PageResult{List: list, Total: total, Page: q.Page, PageSize: q.PageSize}, nil
@@ -63,12 +73,12 @@ func (r *DomainRepository) Upsert(d *model.Domain) error {
 	return r.db.Save(d).Error
 }
 
+// ListExpiringSoon 返回未来 days 天内到期的域名（不含已过期；按北京日历日）
 func (r *DomainRepository) ListExpiringSoon(days int) ([]model.Domain, error) {
 	var list []model.Domain
-	// 在 Go 中计算日期边界，避免 SQLite 函数被当成字符串字面量
-	now := time.Now().Format("2006-01-02")
-	future := time.Now().AddDate(0, 0, days).Format("2006-01-02")
-	err := r.db.Where("expiry_date >= ? AND expiry_date <= ?", now, future).
-		Order("expiry_date ASC").Find(&list).Error
+	today := model.TodayCST()
+	future := model.CSTDateAfter(days)
+	err := r.db.Where("length(expiry_date) >= 10 AND substr(expiry_date, 1, 10) >= ? AND substr(expiry_date, 1, 10) <= ?", today, future).
+		Order("substr(expiry_date, 1, 10) ASC").Find(&list).Error
 	return list, err
 }

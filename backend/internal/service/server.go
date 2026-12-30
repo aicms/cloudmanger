@@ -47,6 +47,7 @@ func (s *ServerService) BatchAction(req model.ServerBatchActionRequest) (int, er
 		Region:    req.Region,
 		Status:    req.Status,
 		Tag:       req.Tag,
+		Expiry:    req.Expiry,
 	})
 	if err != nil {
 		return 0, err

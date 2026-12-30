@@ -12,10 +12,8 @@ type ServerRepository struct{ db *gorm.DB }
 
 func NewServerRepository(db *gorm.DB) *ServerRepository { return &ServerRepository{db: db} }
 
-func (r *ServerRepository) Paginate(q model.ServerQuery) (*model.PageResult, error) {
-	var list []model.Server
-	var total int64
-	tx := r.db.Model(&model.Server{})
+// applyServerFilters 统一组装服务器筛选条件（列表与批量操作共用）
+func applyServerFilters(tx *gorm.DB, q model.ServerQuery) *gorm.DB {
 	if q.Provider != "" {
 		tx = tx.Where("provider = ?", q.Provider)
 	}
@@ -43,10 +41,29 @@ func (r *ServerRepository) Paginate(q model.ServerQuery) (*model.PageResult, err
 			tx = tx.Where(strings.Join(conds, " OR "), args...)
 		}
 	}
+	if q.Expiry != "" {
+		today := model.TodayCST()
+		future := model.CSTDateAfter(model.ExpiryRemindDays)
+		switch q.Expiry {
+		case "expired":
+			tx = tx.Where("length(expiry_date) >= 10 AND substr(expiry_date, 1, 10) < ?", today)
+		case "expiring":
+			tx = tx.Where("length(expiry_date) >= 10 AND substr(expiry_date, 1, 10) >= ? AND substr(expiry_date, 1, 10) <= ?", today, future)
+		case "none":
+			tx = tx.Where("expiry_date IS NULL OR expiry_date = ''")
+		}
+	}
+	return tx
+}
+
+func (r *ServerRepository) Paginate(q model.ServerQuery) (*model.PageResult, error) {
+	var list []model.Server
+	var total int64
+	tx := applyServerFilters(r.db.Model(&model.Server{}), q)
 	if err := tx.Count(&total).Error; err != nil {
 		return nil, err
 	}
-	if err := tx.Order("(expiry_date IS NULL OR expiry_date = '') ASC, expiry_date ASC, id DESC").Offset(q.Offset()).Limit(q.PageSize).Find(&list).Error; err != nil {
+	if err := tx.Order("(expiry_date IS NULL OR expiry_date = '') ASC, substr(expiry_date, 1, 10) ASC, id DESC").Offset(q.Offset()).Limit(q.PageSize).Find(&list).Error; err != nil {
 		return nil, err
 	}
 	return &model.PageResult{List: list, Total: total, Page: q.Page, PageSize: q.PageSize}, nil
@@ -97,38 +114,21 @@ func (r *ServerRepository) Upsert(s *model.Server) error {
 // ListIDs 按筛选条件返回匹配的服务器 ID 列表（不分页，用于批量操作）
 func (r *ServerRepository) ListIDs(q model.ServerQuery) ([]uint, error) {
 	var ids []uint
-	tx := r.db.Model(&model.Server{})
-	if q.Provider != "" {
-		tx = tx.Where("provider = ?", q.Provider)
-	}
-	if q.Region != "" {
-		tx = tx.Where("region = ?", q.Region)
-	}
-	if q.Status != "" {
-		tx = tx.Where("status = ?", q.Status)
-	}
-	if q.Keyword != "" {
-		like := "%" + q.Keyword + "%"
-		tx = tx.Where("name LIKE ? OR instance_id LIKE ? OR public_ip LIKE ? OR inner_ip LIKE ?", like, like, like, like)
-	}
-	if q.Tag != "" {
-		conds := make([]string, 0)
-		args := make([]interface{}, 0)
-		for _, p := range strings.Split(q.Tag, ",") {
-			p = strings.TrimSpace(p)
-			if p != "" {
-				conds = append(conds, "tags LIKE ?")
-				args = append(args, "%"+p+"%")
-			}
-		}
-		if len(conds) > 0 {
-			tx = tx.Where(strings.Join(conds, " OR "), args...)
-		}
-	}
+	tx := applyServerFilters(r.db.Model(&model.Server{}), q)
 	if err := tx.Pluck("id", &ids).Error; err != nil {
 		return nil, err
 	}
 	return ids, nil
+}
+
+// ListExpiringSoon 返回未来 days 天内到期的服务器（不含已过期；按北京日历日）
+func (r *ServerRepository) ListExpiringSoon(days int) ([]model.Server, error) {
+	var list []model.Server
+	today := model.TodayCST()
+	future := model.CSTDateAfter(days)
+	err := r.db.Where("length(expiry_date) >= 10 AND substr(expiry_date, 1, 10) >= ? AND substr(expiry_date, 1, 10) <= ?", today, future).
+		Order("substr(expiry_date, 1, 10) ASC").Find(&list).Error
+	return list, err
 }
 
 // UpdateMeta 更新用户可编辑字段：自定义名称、标签

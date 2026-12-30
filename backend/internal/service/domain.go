@@ -15,11 +15,26 @@ func NewDomainService(db *gorm.DB) *DomainService { return &DomainService{db: db
 
 func (s *DomainService) Paginate(q model.DomainQuery) (*model.PageResult, error) {
 	q.Normalize()
-	return repository.NewDomainRepository(s.db).Paginate(q)
+	res, err := repository.NewDomainRepository(s.db).Paginate(q)
+	if err != nil {
+		return nil, err
+	}
+	// 按当前日期实时重算状态展示，避免依赖上次同步写入的旧 status
+	if list, ok := res.List.([]model.Domain); ok {
+		for i := range list {
+			list[i].Status = model.ComputeDomainStatus(list[i].ExpiryDate)
+		}
+		res.List = list
+	}
+	return res, nil
 }
 
 func (s *DomainService) FindByID(id uint) (*model.Domain, error) {
-	return repository.NewDomainRepository(s.db).FindByID(id)
+	d, err := repository.NewDomainRepository(s.db).FindByID(id)
+	if err == nil {
+		d.Status = model.ComputeDomainStatus(d.ExpiryDate)
+	}
+	return d, err
 }
 
 func (s *DomainService) ListExpiringSoon(days int) ([]model.Domain, error) {

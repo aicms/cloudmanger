@@ -39,7 +39,13 @@ import PageHeader from '../components/PageHeader'
 import Toolbar from '../components/Toolbar'
 import WebShellModal from '../components/WebShellModal'
 
-const EMPTY_FILTERS = { provider: '', region: '', status: '', keyword: '', tag: '' }
+const EMPTY_FILTERS = { provider: '', region: '', status: '', keyword: '', tag: '', expiry: '' }
+
+const EXPIRY_FILTER_LABELS: Record<string, string> = {
+  expired: '已过期',
+  expiring: '30 天内到期',
+  none: '无到期日',
+}
 
 // 解析 tags 字符串 "k1:v1,k2:v2" 为 Tag 数组
 function parseTags(tags: string): string[] {
@@ -74,12 +80,18 @@ export default function Servers() {
   const { message, modal } = App.useApp()
   const keywordTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  // 业务联动：从仪表盘带 status / keyword 进入时预填筛选
+  // 业务联动：从仪表盘带 status / keyword / expiry 进入时预填筛选
   useEffect(() => {
     const status = searchParams.get('status')
     const keyword = searchParams.get('keyword')
-    if (status || keyword) {
-      setFilters((f) => ({ ...f, status: status || '', keyword: keyword || '' }))
+    const expiry = searchParams.get('expiry')
+    if (status || keyword || expiry) {
+      setFilters((f) => ({
+        ...f,
+        status: status || '',
+        keyword: keyword || '',
+        expiry: expiry || '',
+      }))
       setPage(1)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -139,7 +151,12 @@ export default function Servers() {
       onOk: async () => {
         await serverApi.remove(record.id)
         message.success('已删除到期记录')
-        load()
+        setSelectedIds((ids) => ids.filter((id) => id !== record.id))
+        if (data.length === 1 && page > 1) {
+          setPage(page - 1)
+        } else {
+          load()
+        }
       },
     })
   }
@@ -179,6 +196,7 @@ export default function Servers() {
       filters.provider && `云厂商：${providerName(filters.provider)}`,
       filters.region && `地域：${regionName(filters.region)}`,
       filters.status && `状态：${filters.status}`,
+      filters.expiry && `到期状态：${EXPIRY_FILTER_LABELS[filters.expiry] || filters.expiry}`,
       filters.keyword && `关键词：${filters.keyword}`,
       filters.tag && `标签：${filters.tag}`,
     ]
@@ -209,6 +227,7 @@ export default function Servers() {
             status: filters.status || undefined,
             keyword: filters.keyword || undefined,
             tag: filters.tag || undefined,
+            expiry: filters.expiry || undefined,
           })
           message.success(`已对 ${res.count} 台服务器下发${textMap[action]}指令`)
           load()
@@ -518,6 +537,21 @@ export default function Servers() {
                   { value: 'Starting', label: '启动中' },
                 ]}
               />
+              <Select
+                placeholder="到期状态"
+                allowClear
+                style={{ width: 140 }}
+                value={filters.expiry || undefined}
+                onChange={(v) => {
+                  setFilters((f) => ({ ...f, expiry: v || '' }))
+                  setPage(1)
+                }}
+                options={[
+                  { value: 'expired', label: '已过期' },
+                  { value: 'expiring', label: '30 天内到期' },
+                  { value: 'none', label: '无到期日' },
+                ]}
+              />
               <Input
                 placeholder="搜索名称/IP/实例ID"
                 allowClear
@@ -719,6 +753,26 @@ export default function Servers() {
             </Descriptions.Item>
             <Descriptions.Item label="内网 IP">{detail.inner_ip || '-'}</Descriptions.Item>
             <Descriptions.Item label="带宽">{detail.bandwidth > 0 ? `${detail.bandwidth} Mbps` : '-'}</Descriptions.Item>
+            <Descriptions.Item label="到期时间">
+              {detail.expiry_date ? (
+                (() => {
+                  const d = daysUntil(detail.expiry_date)
+                  return (
+                    <Space size={6}>
+                      <span>{detail.expiry_date.slice(0, 10)}</span>
+                      <Tag
+                        color={d < 0 ? 'red' : d <= 7 ? 'volcano' : d <= 30 ? 'orange' : 'default'}
+                        style={{ marginInlineEnd: 0 }}
+                      >
+                        {d < 0 ? `已过期 ${-d} 天` : d === 0 ? '今日到期' : `剩 ${d} 天`}
+                      </Tag>
+                    </Space>
+                  )
+                })()
+              ) : (
+                '-'
+              )}
+            </Descriptions.Item>
             <Descriptions.Item label="标签">
               {parseTags(detail.tags).length > 0 ? (
                 <Space size={4} wrap>

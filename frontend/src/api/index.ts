@@ -89,6 +89,7 @@ export interface ServerQuery {
   status?: string
   keyword?: string
   tag?: string
+  expiry?: string
 }
 
 export interface ServerMeta {
@@ -108,6 +109,7 @@ export interface ServerBatchAction {
   status?: string
   keyword?: string
   tag?: string
+  expiry?: string
 }
 
 export const serverApi = {
@@ -130,6 +132,7 @@ export interface DomainQuery {
   page_size?: number
   provider?: string
   keyword?: string
+  status?: string
 }
 
 export const domainApi = {

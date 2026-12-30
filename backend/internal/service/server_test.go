@@ -10,6 +10,41 @@ import (
 	"gorm.io/gorm"
 )
 
+// TestServerPaginateExpiryFilter 到期状态筛选：expired / expiring / none
+func TestServerPaginateExpiryFilter(t *testing.T) {
+	db := newServerTestDB(t)
+	rows := []model.Server{
+		{InstanceID: "i-old", Name: "old", ExpiryDate: "2000-01-01", Status: "Stopped"},
+		{InstanceID: "i-soon", Name: "soon", ExpiryDate: model.CSTDateAfter(5), Status: "Running"},
+		{InstanceID: "i-far", Name: "far", ExpiryDate: model.CSTDateAfter(365), Status: "Running"},
+		{InstanceID: "i-none", Name: "none", ExpiryDate: "", Status: "Running"},
+	}
+	for i := range rows {
+		if err := db.Create(&rows[i]).Error; err != nil {
+			t.Fatalf("种子服务器失败: %v", err)
+		}
+	}
+	svc := NewServerService(db, nil)
+	cases := []struct {
+		expiry string
+		want   int
+	}{
+		{"expired", 1},
+		{"expiring", 1},
+		{"none", 1},
+		{"", 4},
+	}
+	for _, c := range cases {
+		res, err := svc.Paginate(model.ServerQuery{PageQuery: model.PageQuery{Page: 1, PageSize: 20}, Expiry: c.expiry})
+		if err != nil {
+			t.Fatalf("Paginate(expiry=%q) 失败: %v", c.expiry, err)
+		}
+		if res.Total != int64(c.want) {
+			t.Errorf("expiry=%q 期望 %d 条，实际 %d 条", c.expiry, c.want, res.Total)
+		}
+	}
+}
+
 func newServerTestDB(t *testing.T) *gorm.DB {
 	t.Helper()
 	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})

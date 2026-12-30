@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useCallback, lazy, Suspense } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Card, Col, Row, Statistic, Table, Tag, Skeleton, Empty, Button, theme } from 'antd'
+import { Card, Col, Row, Space, Statistic, Table, Tag, Skeleton, Empty, Button, theme } from 'antd'
 import {
   CloudServerOutlined,
   PlayCircleOutlined,
@@ -11,14 +11,8 @@ import {
   ArrowRightOutlined,
 } from '@ant-design/icons'
 import { dashboardApi } from '../api'
-import type { DashboardOverview } from '../types'
-import {
-  domainStatusColor,
-  domainStatusText,
-  daysUntil,
-  providerName,
-} from '../utils/format'
-import { ProviderTag } from '../components/Tags'
+import type { DashboardOverview, ExpiryReminder } from '../types'
+import { providerName } from '../utils/format'
 import PageHeader from '../components/PageHeader'
 import { useAuthStore } from '../stores/auth'
 
@@ -239,8 +233,20 @@ export default function Dashboard() {
             title={
               <span>
                 <WarningOutlined style={{ color: '#faad14', marginRight: 8 }} />
-                域名到期提醒
+                到期提醒
               </span>
+            }
+            extra={
+              data ? (
+                <Space size={4}>
+                  <Tag color="red" style={{ marginInlineEnd: 0 }}>
+                    已过期 {data.domain_expired + data.server_expired}
+                  </Tag>
+                  <Tag color="orange" style={{ marginInlineEnd: 0 }}>
+                    30 天内 {data.domain_expiring + data.server_expiring}
+                  </Tag>
+                </Space>
+              ) : null
             }
           >
             {!data ? (
@@ -248,31 +254,59 @@ export default function Dashboard() {
             ) : (
               <Table
                 size="small"
-                rowKey="id"
-                dataSource={data.expiring_domains}
+                rowKey={(r: ExpiryReminder) => `${r.kind}-${r.id}`}
+                dataSource={data.expiry_reminders}
                 pagination={false}
-                scroll={{ x: 300 }}
-                locale={{ emptyText: <Empty description="近 30 天无即将到期" /> }}
+                scroll={{ x: 380 }}
+                locale={{ emptyText: <Empty description="暂无到期或即将到期资源" /> }}
                 columns={[
                   {
-                    title: '域名',
-                    dataIndex: 'domain_name',
-                    render: (v: string) => (
-                      <a onClick={() => navigate('/domains')}>
+                    title: '资源',
+                    dataIndex: 'name',
+                    ellipsis: true,
+                    render: (v: string, r: ExpiryReminder) => (
+                      <a
+                        onClick={() =>
+                          navigate(
+                            r.kind === 'domain'
+                              ? r.days_left < 0
+                                ? '/domains?status=expired'
+                                : '/domains?status=expiring'
+                              : r.days_left < 0
+                                ? '/servers?expiry=expired'
+                                : '/servers?expiry=expiring',
+                          )
+                        }
+                      >
                         <strong>{v}</strong>
                       </a>
                     ),
                   },
                   {
-                    title: '剩余',
+                    title: '类型',
+                    dataIndex: 'kind',
+                    width: 70,
+                    render: (v: string) => (
+                      <Tag color={v === 'domain' ? 'purple' : 'blue'} style={{ marginInlineEnd: 0 }}>
+                        {v === 'domain' ? '域名' : '服务器'}
+                      </Tag>
+                    ),
+                  },
+                  {
+                    title: '到期日',
                     dataIndex: 'expiry_date',
-                    width: 84,
-                    render: (d: string) => {
-                      const days = daysUntil(d)
-                      return (
-                        <Tag color={days <= 7 ? 'red' : 'orange'}>{days > 0 ? `${days} 天` : '已过期'}</Tag>
-                      )
-                    },
+                    width: 96,
+                    render: (v: string) => v.slice(0, 10),
+                  },
+                  {
+                    title: '剩余',
+                    dataIndex: 'days_left',
+                    width: 100,
+                    render: (d: number) => (
+                      <Tag color={d < 0 ? 'red' : d <= 7 ? 'volcano' : 'orange'} style={{ marginInlineEnd: 0 }}>
+                        {d < 0 ? `已过期 ${-d} 天` : d === 0 ? '今日到期' : `${d} 天`}
+                      </Tag>
+                    ),
                   },
                 ]}
               />

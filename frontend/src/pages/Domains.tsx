@@ -2,7 +2,7 @@ import { useEffect, useState, useCallback } from 'react'
 import { Table, Input, Select, Button, Tag, Drawer, Descriptions, Card, Space, App, Tooltip } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { ReloadOutlined, SearchOutlined, UndoOutlined, DeleteOutlined } from '@ant-design/icons'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { domainApi } from '../api'
 import type { Domain } from '../types'
 import { ProviderTag, DomainStatusTag } from '../components/Tags'
@@ -17,6 +17,7 @@ const EMPTY_FILTERS = { provider: '', keyword: '', status: '' }
 
 export default function Domains() {
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
   const { message, modal } = App.useApp()
   const [data, setData] = useState<Domain[]>([])
   const [total, setTotal] = useState(0)
@@ -41,6 +42,16 @@ export default function Domains() {
     load()
   }, [load])
 
+  // 业务联动：从仪表盘带 status 进入时预填状态筛选
+  useEffect(() => {
+    const status = searchParams.get('status')
+    if (status) {
+      setFilters((f) => ({ ...f, status }))
+      setPage(1)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
   // 删除已到期域名的本地记录（不动云端）
   const doDelete = (record: Domain) => {
     modal.confirm({
@@ -52,7 +63,11 @@ export default function Domains() {
       onOk: async () => {
         await domainApi.remove(record.id)
         message.success('已删除到期记录')
-        load()
+        if (data.length === 1 && page > 1) {
+          setPage(page - 1)
+        } else {
+          load()
+        }
       },
     })
   }
@@ -228,6 +243,14 @@ export default function Domains() {
               <Space>
                 <span>{dateOnly(detail.expiry_date)}</span>
                 <DomainStatusTag status={detail.status} />
+                {detail.expiry_date && (
+                  <span style={{ color: '#8c8c8c', fontSize: 12 }}>
+                    {(() => {
+                      const d = daysUntil(detail.expiry_date)
+                      return d < 0 ? `已过期 ${-d} 天` : d === 0 ? '今日到期' : `剩 ${d} 天`
+                    })()}
+                  </span>
+                )}
               </Space>
             </Descriptions.Item>
             <Descriptions.Item label="DNS 服务器">{detail.dns_servers || '-'}</Descriptions.Item>

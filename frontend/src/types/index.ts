@@ -105,16 +105,27 @@ export interface OperationLog {
   created_at: string
 }
 
+export interface ExpiryReminder {
+  kind: 'domain' | 'server'
+  id: number
+  name: string
+  provider: string
+  expiry_date: string
+  days_left: number
+}
+
 export interface DashboardOverview {
   server_total: number
   server_running: number
   server_stopped: number
+  server_expiring: number
+  server_expired: number
   domain_total: number
   domain_expiring: number
   domain_expired: number
   provider_dist: Record<string, number>
   status_dist: Record<string, number>
   region_dist: Record<string, number>
-  expiring_domains: Domain[]
+  expiry_reminders: ExpiryReminder[]
   recent_logs: OperationLog[]
 }

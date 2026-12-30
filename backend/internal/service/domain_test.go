@@ -26,9 +26,22 @@ func newDomainTestDB(t *testing.T) *gorm.DB {
 // 否则同步后域名以新 ID 重建时解析记录会按 (domain_id, record_id) 重复成两份。
 func TestDomainDeleteCascadesDNSRecords(t *testing.T) {
 	db := newDomainTestDB(t)
-	dom := model.Domain{DomainName: "example.com", ExpiryDate: "2000-01-01", Status: "expired"}
+	dom := model.Domain{DomainName: "example.com", ExpiryDate: "2000-01-01", Status: "ok"}
 	if err := db.Create(&dom).Error; err != nil {
 		t.Fatalf("种子域名失败: %v", err)
+	}
+	// 列表返回应实时重算状态，而非沿用库里过期的 ok
+	svc := NewDomainService(db)
+	res, err := svc.Paginate(model.DomainQuery{PageQuery: model.PageQuery{Page: 1, PageSize: 20}})
+	if err != nil {
+		t.Fatalf("域名分页失败: %v", err)
+	}
+	if list, ok := res.List.([]model.Domain); ok {
+		if len(list) != 1 || list[0].Status != "expired" {
+			t.Errorf("域名状态应按当前日期重算为 expired，实际: %+v", list)
+		}
+	} else {
+		t.Errorf("返回列表类型异常: %T", res.List)
 	}
 	rec := model.DNSRecord{DomainID: dom.ID, DomainName: "example.com", RecordID: "rec-1", Type: "A", Host: "www", Value: "1.2.3.4"}
 	if err := db.Create(&rec).Error; err != nil {
@@ -39,7 +52,6 @@ func TestDomainDeleteCascadesDNSRecords(t *testing.T) {
 		t.Fatalf("种子其他域名解析失败: %v", err)
 	}
 
-	svc := NewDomainService(db)
 	if err := svc.Delete(dom.ID); err != nil {
 		t.Fatalf("删除域名失败: %v", err)
 	}
