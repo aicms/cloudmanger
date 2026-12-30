@@ -105,10 +105,12 @@ export function domainStatusColor(status: string): string {
   }
 }
 
-// 距离到期天数
+// 距离到期天数（以北京日历日为"今天"，与后端到期判定口径一致）
 export function daysUntil(dateStr: string): number {
   if (!dateStr) return 0
-  return dayjs(dateStr).startOf('day').diff(dayjs().startOf('day'), 'day')
+  const target = dayjs(dateStr.slice(0, 10))
+  const todayCST = dayjs(dayjs().add(8, 'hour').format('YYYY-MM-DD'))
+  return target.startOf('day').diff(todayCST.startOf('day'), 'day')
 }
 
 // 格式化时间

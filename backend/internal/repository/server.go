@@ -68,6 +68,15 @@ func (r *ServerRepository) FindByInstanceID(provider, instanceID string) (*model
 	return &s, nil
 }
 
+// FindByAccountAndInstanceID 按云账号 + 实例 ID 查本地快照（与 Upsert 唯一键一致）
+func (r *ServerRepository) FindByAccountAndInstanceID(cloudAccountID uint, instanceID string) (*model.Server, error) {
+	var s model.Server
+	if err := r.db.Where("cloud_account_id = ? AND instance_id = ?", cloudAccountID, instanceID).First(&s).Error; err != nil {
+		return nil, err
+	}
+	return &s, nil
+}
+
 func (r *ServerRepository) Upsert(s *model.Server) error {
 	// 按 cloud_account_id + instance_id 唯一
 	var exist model.Server

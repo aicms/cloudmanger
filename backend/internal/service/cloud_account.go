@@ -32,10 +32,17 @@ var importProviderDisplayName = map[string]string{
 }
 
 // resolveServerExpiry 返回服务器到期日。云厂商已提供（如预付费 ExpiredTime）时原样返回；
-// 未提供（按量付费或演示数据）时，基于实例 ID 生成确定性演示到期日，便于界面展示与到期提醒。
-func resolveServerExpiry(instanceID, provided string) string {
+// 未提供（按量付费或接口未返回到期字段）时优先沿用本地已有到期日 existing。
+// 不能每次同步都以当天为基准重新推算：那样到期日会随每次同步向后滑动，
+// 服务器永远到不了"已过期"，也就永远不能删除；已过期实例云端不再返回到期字段时
+// 也应保留原过期日，避免被改写成未来日期。
+// 仅本地尚无记录时，才基于实例 ID 生成一次演示到期日（首次同步日起 7 ~ 726 天内）。
+func resolveServerExpiry(instanceID, provided, existing string) string {
 	if provided != "" {
 		return provided
+	}
+	if existing != "" {
+		return existing
 	}
 	var h int
 	for _, c := range instanceID {
@@ -315,6 +322,11 @@ func (s *CloudAccountService) Sync(id uint) (*model.SyncResult, error) {
 	} else {
 		srvRepo := repository.NewServerRepository(s.db)
 		for _, sv := range servers {
+			// 本地已有记录时沿用其到期日（云端未返回到期字段时由 resolveServerExpiry 保留）
+			existingExpiry := ""
+			if exist, e := srvRepo.FindByAccountAndInstanceID(a.ID, sv.InstanceID); e == nil {
+				existingExpiry = exist.ExpiryDate
+			}
 			m := &model.Server{
 				CloudAccountID: a.ID,
 				Provider:        a.Provider,
@@ -332,7 +344,7 @@ func (s *CloudAccountService) Sync(id uint) (*model.SyncResult, error) {
 				InnerIP:        sv.InnerIP,
 				Bandwidth:      sv.Bandwidth,
 				Tags:           sv.Tags,
-				ExpiryDate:     resolveServerExpiry(sv.InstanceID, sv.ExpiryDate),
+				ExpiryDate:     resolveServerExpiry(sv.InstanceID, sv.ExpiryDate, existingExpiry),
 				SyncedAt:        now,
 			}
 			if srvRepo.Upsert(m) == nil {
