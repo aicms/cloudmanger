@@ -152,6 +152,7 @@ export default function Servers() {
         await serverApi.remove(record.id)
         message.success('已删除到期记录')
         setSelectedIds((ids) => ids.filter((id) => id !== record.id))
+        if (detail?.id === record.id) setDetail(null)
         if (data.length === 1 && page > 1) {
           setPage(page - 1)
         } else {
@@ -388,7 +389,7 @@ export default function Servers() {
         let remain: string
         if (d < 0) {
           color = '#cf1322'
-          remain = '已过期'
+          remain = `已过期 ${-d} 天`
         } else if (d <= 7) {
           color = '#cf1322'
           remain = `剩 ${d} 天`
@@ -677,10 +678,17 @@ export default function Servers() {
           columns={columns}
           dataSource={data}
           rowSelection={rowSelection}
+          rowClassName={(r) => (r.expiry_date && daysUntil(r.expiry_date) < 0 ? 'cm-expired-row' : '')}
           size="middle"
           scroll={{ x: 1130 }}
           locale={{
-            emptyText: (
+            emptyText: hasFilters ? (
+              <Empty description="没有符合筛选条件的服务器">
+                <Button icon={<UndoOutlined />} onClick={resetFilters}>
+                  清除筛选
+                </Button>
+              </Empty>
+            ) : (
               <Empty description="暂无云服务器">
                 <span style={{ color: '#8c8c8c', fontSize: 13 }}>
                   请先在「云账号」中同步资源，或调整筛选条件
@@ -806,6 +814,16 @@ export default function Servers() {
             >
               编辑名称与标签
             </Button>
+            {detail.expiry_date && daysUntil(detail.expiry_date) < 0 && (
+              <Button
+                danger
+                icon={<DeleteOutlined />}
+                block
+                onClick={() => doDelete(detail)}
+              >
+                删除到期记录
+              </Button>
+            )}
           </Space>
           </>
         )}

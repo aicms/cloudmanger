@@ -258,29 +258,26 @@ export default function Dashboard() {
                 dataSource={data.expiry_reminders}
                 pagination={false}
                 scroll={{ x: 380 }}
+                onRow={(r: ExpiryReminder) => ({
+                  onClick: () =>
+                    navigate(
+                      r.kind === 'domain'
+                        ? r.days_left < 0
+                          ? '/domains?status=expired'
+                          : '/domains?status=expiring'
+                        : r.days_left < 0
+                          ? '/servers?expiry=expired'
+                          : '/servers?expiry=expiring',
+                    ),
+                  style: { cursor: 'pointer' },
+                })}
                 locale={{ emptyText: <Empty description="暂无到期或即将到期资源" /> }}
                 columns={[
                   {
                     title: '资源',
                     dataIndex: 'name',
                     ellipsis: true,
-                    render: (v: string, r: ExpiryReminder) => (
-                      <a
-                        onClick={() =>
-                          navigate(
-                            r.kind === 'domain'
-                              ? r.days_left < 0
-                                ? '/domains?status=expired'
-                                : '/domains?status=expiring'
-                              : r.days_left < 0
-                                ? '/servers?expiry=expired'
-                                : '/servers?expiry=expiring',
-                          )
-                        }
-                      >
-                        <strong>{v}</strong>
-                      </a>
-                    ),
+                    render: (v: string) => <strong style={{ color: token.colorLink }}>{v}</strong>,
                   },
                   {
                     title: '类型',

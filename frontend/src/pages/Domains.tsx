@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback } from 'react'
-import { Table, Input, Select, Button, Tag, Drawer, Descriptions, Card, Space, App, Tooltip } from 'antd'
+import { Table, Input, Select, Button, Tag, Drawer, Descriptions, Card, Space, App, Tooltip, Empty } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { ReloadOutlined, SearchOutlined, UndoOutlined, DeleteOutlined } from '@ant-design/icons'
 import { useNavigate, useSearchParams } from 'react-router-dom'
@@ -63,6 +63,7 @@ export default function Domains() {
       onOk: async () => {
         await domainApi.remove(record.id)
         message.success('已删除到期记录')
+        if (detail?.id === record.id) setDetail(null)
         if (data.length === 1 && page > 1) {
           setPage(page - 1)
         } else {
@@ -206,8 +207,22 @@ export default function Domains() {
           loading={loading}
           columns={columns}
           dataSource={data}
+          rowClassName={(r) => (r.expiry_date && daysUntil(r.expiry_date) < 0 ? 'cm-expired-row' : '')}
           size="middle"
           scroll={{ x: 900 }}
+          locale={{
+            emptyText: hasFilters ? (
+              <Empty description="没有符合筛选条件的域名">
+                <Button icon={<UndoOutlined />} onClick={resetFilters}>
+                  清除筛选
+                </Button>
+              </Empty>
+            ) : (
+              <Empty description="暂无域名">
+                <span style={{ color: '#8c8c8c', fontSize: 13 }}>请先在「云账号」中同步资源</span>
+              </Empty>
+            ),
+          }}
           pagination={{
             current: page,
             pageSize,
@@ -228,9 +243,18 @@ export default function Domains() {
         onClose={() => setDetail(null)}
         width={480}
         extra={
-          <Button type="link" onClick={() => navigate(`/dns-records?domain=${encodeURIComponent(detail!.domain_name)}`)}>
-            管理解析记录
-          </Button>
+          detail && (
+            <Space size={0}>
+              {detail.expiry_date && daysUntil(detail.expiry_date) < 0 && (
+                <Button type="link" danger icon={<DeleteOutlined />} onClick={() => doDelete(detail)}>
+                  删除到期记录
+                </Button>
+              )}
+              <Button type="link" onClick={() => navigate(`/dns-records?domain=${encodeURIComponent(detail.domain_name)}`)}>
+                管理解析记录
+              </Button>
+            </Space>
+          )
         }
       >
         {detail && (

@@ -254,3 +254,20 @@ body {
   border-top-color: rgba(253, 253, 253, 0.12);
   box-shadow: 0 -4px 14px rgba(0, 0, 0, 0.35);
 }
+
+/* ===== 已过期资源行：淡红底色提示，便于快速识别与删除 ===== */
+.cm-expired-row > td {
+  background: #fff7f5 !important;
+}
+
+.cm-expired-row:hover > td {
+  background: #ffefeb !important;
+}
+
+:root[data-theme='dark'] .cm-expired-row > td {
+  background: rgba(255, 77, 79, 0.08) !important;
+}
+
+:root[data-theme='dark'] .cm-expired-row:hover > td {
+  background: rgba(255, 77, 79, 0.14) !important;
+}
