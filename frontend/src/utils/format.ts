@@ -130,16 +130,22 @@ const REGION_NAMES: Record<string, string> = {
   'cn-huhehaote': '呼和浩特',
   'cn-chengdu': '成都',
   'cn-guangzhou': '广州',
+  'cn-wulanchabu': '乌兰察布',
+  'cn-qingdao': '青岛',
   'ap-guangzhou': '广州',
   'ap-shanghai': '上海',
   'ap-beijing': '北京',
   'ap-chengdu': '成都',
   'ap-nanjing': '南京',
+  'ap-chongqing': '重庆',
   'ap-hongkong': '香港',
   'ap-singapore': '新加坡',
   'ap-tokyo': '东京',
+  'ap-seoul': '首尔',
   'us-west-1': '美西',
   'us-east-1': '美东',
+  'eu-central-1': '法兰克福',
+  'eu-west-1': '伦敦',
 }
 
 export function regionName(code: string): string {
